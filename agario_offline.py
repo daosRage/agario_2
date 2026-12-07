@@ -46,3 +46,15 @@ def calculate_food_scales():
     return food_scale 
 
     
+
+def move_player(keys):
+    global player_x, player_y
+
+    if keys[pygame.K_w]:
+        player_y -= PLAYER_SPEED
+    if keys[pygame.K_s]:
+        player_y += PLAYER_SPEED
+    if keys[pygame.K_a]:
+        player_x -= PLAYER_SPEED
+    if keys[pygame.K_d]:
+        player_x += PLAYER_SPEED
