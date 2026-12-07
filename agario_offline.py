@@ -23,3 +23,26 @@ def draw_everything():
         pygame.draw.circle(window, food.color, (sx, sy), scaled_radius) 
     scaled_player_radius = int(player_radius * camera_scale)
     pygame.draw.circle(window, player_color, (WIDTH // 2, HEIGHT // 2), scaled_player_radius)
+
+
+def calculate_camera_scale():
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.8
+    if player_radius <= threshold_radius:
+        return comfortable_scale
+    scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
+
+    return scale 
+
+def calculate_food_scales():
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.3
+    if player_radius <= threshold_radius:
+            return comfortable_scale
+    food_scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
+    
+    return food_scale 
+
+    
