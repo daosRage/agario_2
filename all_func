@@ -201,3 +201,66 @@ def send_json_line(sock, data):
         return False
 
 #########################################################################
+def draw_food(window,food_list,camera_x,camera_y,camera_scale,food_scale):
+    for food in food_list:
+        sx,sy=world_to_screen(food["x"],food["y"],camera_x,camera_y,camera_scale)
+        scaled_radius=max(1,int(food["radius"]*food_scale))
+        pygame.draw.circle(window,food["color"],(sx,sy),scaled_radius)
+
+        def find_my_player(players_list):
+    for player in players_list:
+        if player["id"] ==my_player_id:
+            return player
+    return None    
+
+            
+
+def game_loop():
+    tick_duration=1/TICK_RATE
+    while True:
+        start_time=time()
+        broadcast_state_to_everyone()
+        end_time=time()
+        elapsed=end_time-start_time
+        sleep_time=max(0,tick_duration-elapsed)
+        sleep(sleep_time)
+
+
+import threading
+next_player_id_=1
+next_player_id_lock=threading.lock()
+def get_next_player_id():
+    global next_player_id
+    with next_player_id_lock:
+        player_id=next_player_id
+        next_player_id+=1
+    return player_id
+    def move_all_players():
+    for player in players.values():
+        player.move()import pygame
+
+def move_player(keys):
+    global player_x, player_y
+
+    if keys[pygame.K_w]:
+        player_y -= PLAYER_SPEED
+    if keys[pygame.K_s]:
+        player_y += PLAYER_SPEED
+    if keys[pygame.K_a]:
+        player_x -= PLAYER_SPEED
+    if keys[pygame.K_d]:
+        player_x += PLAYER_SPEEDdef respawn(self):
+    self.radius=START_PLAYER_RADIUS
+    x=randint(-WORLD_SIZE,WORLD_SIZE)
+    y=randint(-WORLD_SIZE,WORLD_SIZE)
+    self.x=x
+    self.y=ydef to_dict(self):
+    data={}
+    data["id"]=self.player_id
+    data["x"]=self.x
+    data["y"]=self.y
+    data["radius"]=self.radius
+    data["color"]=self.color
+    data["name"]=self.name
+    return data
+
