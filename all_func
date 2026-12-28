@@ -1,1 +1,203 @@
+def eat_food(eaten, food_items):
+    global player_radius
+    eaten = []
 
+    for food in food_items:
+        if food.is_touching(player_x, player_y, player_radius):
+           eaten.append(food)
+
+    for food in eaten:
+        food_items.remove(food)
+
+#############################################################################
+
+def draw_everything():
+    window.fill("#ffffff")
+
+    camera_scale = calculate_camera_scale()
+    food_scale = calculate_food_scale()
+
+    for food in food_items:
+        sx, sy = world_to_screen(food.x, food.y, camera_scale)
+        scaled_radius =max(1, int(food.radius * food_scale))
+        pygame.draw.circle(window, food.color, (sx, sy), scaled_radius) 
+    scaled_player_radius = int(player_radius * camera_scale)
+    pygame.draw.circle(window, player_color, (WIDTH // 2, HEIGHT // 2), scaled_player_radius)
+
+    ###########################################################################
+
+def move(self):
+    if self.keys.get("w"):
+        self.y -= PLAYER_SPEED
+    if self.keys.get("s"):
+        self.y += PLAYER_SPEED
+    if self.keys.get("a"):
+        self.x -= PLAYER_SPEED
+    if self.keys.get("d"):
+        self.x += PLAYER_SPEED
+
+###############################################################################
+
+def create_new_player(player_id, sock):
+    x = randint(0, WORLD_SIZE)
+    y = randint(0, WORLD_SIZE)
+    color = (randint(0, 255), randint(0, 255), randint(0, 255))
+
+    player = Player(player_id, x, y, color, sock)
+    return player
+
+###############################################################################
+
+class Food:
+    def __init__(self, x, y, radius, color):
+        self.x = x
+        self.y = y
+        self.radius = radius
+        self.color = color
+
+    def to_dict(self):
+        return {
+            "x": self.x,
+            "y": self.y,
+            "radius": self.radius,
+            "color": self.color,
+        }
+
+###############################################################################
+
+def is_enough_bigger_than(self, other_player):
+    return self.radius > other_player.radius * EAT_SIZE_ADVANTAGE
+
+###############################################################################
+
+def create_random_food():
+    x = randint(-WORLD_SIZE, WORLD_SIZE)
+    y = randint(-WORLD_SIZE, WORLD_SIZE)
+    color = [randint(0, 255), randint(0, 255), randint(0, 255)]
+
+    return Food(x, y, FOOD_RADIUS, color)
+
+food_items = [create_random_food() for _ in range(FOOD_COUNT)]
+
+###############################################################################
+
+def is_touching(self, other_x, other_y, other_radius):
+    distance = hypot(self.x - other_x, self.y - other_y)
+    return distance <= self.radius + other_radius
+
+###############################################################################
+
+def handle_client(conn, addr, player):
+    buffer = ""
+    conn.set_timeout(30)
+    try:
+        while True:
+            try:
+                chunk = conn.recv (1024)
+            except socket.timeout:
+                break
+            if not chunk:
+                break
+            buffer += chunk.decode("utf-8")
+            massage, buffer = extract_message(buffer)
+            for massage_text in massage:
+                try:
+                    input_data = json.loads(massage_text)
+                except json.JSONDecodeError:
+                    continue
+                with state_lock:
+                    player.keys = input_data.get("keys", {})
+    except (ConnectionResetError, OSError):
+        pass
+    finally:
+        with state_lock:
+            players.pop(player.player_id, None)
+        conn.close()
+
+############################################################################
+
+def connect_to_server():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.connect((SERVER_HOST, SERVER_PORT))
+    return sock
+
+############################################################################
+
+def calculate_food_scale(player_radius):
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.15
+
+    if player_radius <= threshold_radius:
+        return comfortable_scale
+    else:
+        food_scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
+        return food_scale
+
+
+
+###########################################################################
+
+def calculate_camera_scale(player_radius):
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.8
+
+    if player_radius <= threshold_radius:
+        return comfortable_scale
+    else: 
+        scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed 
+        return scale
+
+############################################################################
+
+def world_to_screen(x, y, camera_x, camera_y, scale):
+    screen_x = int((x - camera_x) * scale + WIDTH // 2)
+    screen_y = int((y - camera_y) * scale + HEIGHT // 2)
+    return screen_x, screen_y
+
+############################################################################
+
+def get_pressed_keys_dict(keys):
+    keys = {
+        "w": bool(keys[pygame.K_w]),
+        "a": bool(keys[pygame.K_a]),
+        "s": bool(keys[pygame.K_s]),
+        "d": bool(keys[pygame.K_d]),
+    }
+    return keys
+
+############################################################################
+
+def extract_complete_messages(buffer):
+    messages = []
+    
+    while "\n" in buffer:
+        line, buffer = buffer.split("\n", 1)
+
+    if line:
+        messages.append(line)
+
+    return messages, buffer
+
+#########################################################################
+
+ def build_state_message():
+    players = [player.to_dict() for player in players]
+    food = [food.to_dict() for food in food_items]
+
+    return {
+        "players": players,
+        "food": food,
+    }
+##########################################################################
+
+def send_json_line(sock, data):
+    massege = json.dumps(data) + "\n"
+    try:
+        sock.sendall(massege.encode("utf-8"))
+        return True
+    except OSError:
+        return False
+
+#########################################################################
