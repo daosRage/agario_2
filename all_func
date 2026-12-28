@@ -348,3 +348,263 @@ def calculate_camera_scale():
     scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
 
     return scale 
+
+
+def start_server():
+    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server_socket.bind((HOST, PORT))
+    server_socket.listen()
+
+    print(f"Сервер запущено на {HOST}:{PORT}")
+
+    game_thread = threading.Thread(target=game_loop, daemon=True)
+    game_thread.start()
+
+    while True:
+        conn, addr = server_socket.accept()
+
+        with state_lock:
+             server_is_full = len(players) >= MAX_PLAYERS
+
+        if server_is_full:
+            send_json_line(conn, {"error": "server_full"})
+            conn.close()
+            continue
+        player_id = get_next_player_id()
+        new_player = create_new_player(player_id, conn)
+
+        with state_lock:
+            players[player_id] = new_player
+            if server_is_full:
+                send_json_line(conn, {"error": "server_full"})
+                conn.close()
+                continue
+
+            player_id = get_next_player_id()
+            new_player = create_new_player(player_id, conn)
+
+            with state_lock:
+                players[player_id] = new_player
+
+            send_json_line(conn, {"your_id": player_id})
+
+            client_thread = threading.Thread(
+                target=handle_client,
+                args=(conn, addr, new_player),
+                daemon=True
+            )
+        client_thread.start()
+
+
+
+
+
+def receive_messages(sock):
+    global my_player_id, connected, latest_state
+
+    buffer = ""
+    while connected:
+        try:
+            chunk = sock.recv(4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        buffer += chunk.decode("utf-8")
+        messages, buffer = exctract_complete_messages(buffer)
+
+        for message_text in messages:
+            try:
+                data = json.loads(message_text)
+            except json.JSONDecodeError:
+                continue
+
+            with state_lock:
+                if "your_id" in data:
+                        my_player_id = data["your_id"]
+
+                elif "error" in data:
+                        connected = False
+
+                elif "players" in data:
+                        latest_state = data
+
+    with state_lock:
+        connected = False
+
+
+
+def main():
+    global connected
+    print("Підключення до сервера...")
+    try:
+        sock = connect_to_server()
+    except OSError as e:
+        print(f"Помилка підключення: {e}")
+        return
+    receive_thread = threading.Thread(
+        target=receive_messages,
+        args=(sock,),
+        daemon=True
+    )
+    receive_thread.start()
+
+    pygame.init()
+    window = pygame.display.set_mode((WIDTH, HEIGHT))
+    pygame.display.set_caption("Agar.io Client")
+    clock = pygame.time.Clock()
+    font = pygame.font.SysFont(None, 24)
+
+    running = True
+    while running and connected:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+        keys = pygame.key.get_pressed()
+        keys_dict = get_pressed_keys_dict(keys)
+
+   
+        send_json_line(sock, {"keys": keys_dict})
+
+
+        with state_lock:
+            state_copy = {
+                "players": list(latest_state["players"]),
+                "food": list(latest_state["food"])
+            }
+
+        draw_everything(window, font, state_copy)
+        clock.tick(FPS)
+
+    connected = False
+    sock.close()
+    pygame.quit()
+
+
+
+    def draw_everything(window, font, state):
+    window.fill((255, 255, 255))
+    my_player = find_my_player(state["players"])
+    if my_player is None:
+        pygame.display.update()
+        return
+
+    camera_x = my_player["x"]
+    camera_y = my_player['y']
+
+    camera_scale = calculate_camera_scale(my_player["radius"])
+    food_scale = calculate_food_scale(my_player["radius"])
+
+    draw_food(window, state["food"], camera_x, camera_y, camera_scale, food_scale)
+    draw_players(window, font, state["players"], camera_x, camera_y, camera_scale)
+
+    pygame.display.update()
+
+
+    player_x = 0
+player_y = 1
+WIDTH = 4444
+HEIGHT = 33
+
+
+
+def world_to_screen(x, y, scale):
+    offset_x = (x - player_x) * scale
+    offset_y = (y - player_y) * scale
+
+    screen_x = int(offset_x + WIDTH // 2)
+    screen_y = int(offset_y + HEIGHT // 2)
+
+    return screen_x, screen_y
+
+
+    from math import hypot
+
+class Food:
+    def __init__(self, x, y, radius, color):
+        self.x = x
+        self.y = y
+        self.radius = radius
+        self.color = color
+
+    def is_touch_player(self, px, py, p_radius):
+        dx = self.x - px
+        dy = self.y - py
+        distance = hypot(dx, dy)
+
+        return distance <= self.radius + p_radius
+
+
+        import pygame
+size_win = (600, 500)
+size_btn = (200, 60)
+size_m_img = (147, 107)
+FPS = 60
+
+img_m = [
+
+
+
+
+    
+]
+
+pygame.init()
+
+window = pygame.display.set_mode(size_win)
+clock = pygame.time.Clock()
+
+class Text(pygame.font.Font):
+    def __init__(self, size, font, text, color="#664231"):
+        super().__init__(font, size)
+        self.text = text
+        self.color = color
+        self.render_text = self.render(self.text, True, self.color)
+
+    def show_text(self, window, centerx, centery):
+        window.blit(self.render_text, (centerx - self.size(self.text)[0] // 2,
+                                       centery - self.size(self.text)[1] // 2))
+
+
+class Button(pygame.Rect):
+    def __init__(self, x, y, width, height, color, color_hover, text):
+        super().__init__(x, y, width, height)
+        self.color = color
+        self.color_hover = color_hover
+        self.text = text
+
+    def check_draw(self, window):
+        pos = pygame.mouse.get_pos()
+        if self.collidepoint(pos):
+            pygame.draw.rect(window, self.color_hover, self)
+            self.text.show_text(window, self.centerx, self.centery)
+            if pygame.mouse.get_pressed()[0]:
+                return True
+            return False
+        else:
+            self.text.show_text(window, self.centerx, self.centery)
+            return False    
+
+button_start = Button(size_win[0] // 2 - size_btn[0] // 2,
+                      size_win[1] // 2 - size_btn[1],
+                      size_btn[0],
+                      size_btn[1],
+                      "#FFF2A9",
+                      "#000000",
+                      Text(50, None, "start"))
+
+
+
+game = True
+while game:
+    events = pygame.event.get()
+    for event in events:
+        if event.type == pygame.QUIT:
+            game = False
+    window.fill("#0AFFD6")
+    button_start.check_draw(window)
+    pygame.display.flip()
+    clock.tick(FPS)
+
+pygame.quit()
