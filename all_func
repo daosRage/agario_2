@@ -264,3 +264,87 @@ def move_player(keys):
     data["name"]=self.name
     return data
 
+def handle_player_vs_player():
+    all_players = list(players.values())
+
+    for i, first in enumerate(all_players):
+        for second in all_players[i + 1:]:
+            if not first.is_touching(second):
+                continue
+            if first.is_enought_bigger_than(second):
+                first.radius += int(second.radius * 0.5)
+                second.respawn()
+            elif second.is_enought_bigger_than(first):
+                second.radius += int(first.radius * 0.5)
+                first.respawn()
+
+def handle_food_eating():
+    global food_items
+
+    for player in players:
+        eaten_food = []
+
+        for food in food_items:
+            if player.is_touching(food.x, food.y, food.radius):
+                eaten_food.append(food)
+                player.radius += int(food.radius * 0.2)
+
+        for food in eaten_food:
+            food_items.remove(food)
+            food_items.append(create_random_food())
+
+def extract_complete_messages(buffer):
+    messages = []
+
+    while "\n" in buffer:
+        line, buffer = buffer.split("\n", 1)
+
+        if line:
+            messages.append(line)
+    return messages, buffer
+
+def draw_players(window,font,players_list,camera_x,camera_y,camera_scale):
+    for player in players_list:
+        sx, sy = world_to_screen(player["x"], player["y"], camera_x, camera_y, camera_scale)
+        scaled_radius = int(player["radius"] * camera_scale)
+        is_me = player["id"] == my_player_id
+        if is_me:
+            color = "green"
+        else:
+            color = tuple(player["color"])
+        pygame.draw.circle(window, color, (sx, sy), scaled_radius)
+        name_surface = font.render(player["name"], True, "black")
+        name_rect = name_surface.get_rect(center=(sx,sy - scaled_radius - 15))
+        window.blit(name_surface, name_rect)
+
+class Player:
+    def __init__(self, player_id, x, y, color, sock):
+        self.player_id = player_id
+        self.x = x
+        self.y = y
+        self.radius = START_PLAYER_RADIUS
+        self.color = color
+        self.name = f"Player {player_id}"
+        self.keys = {}
+        self.socket = sock
+
+def calculate_food_scales():
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.3
+    if player_radius <= threshold_radius:
+            return comfortable_scale
+    food_scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
+    
+    return food_scale 
+
+
+def calculate_camera_scale():
+    comfortable_scale = 1.0
+    threshold_radius = 100
+    zoom_out_speed = 0.8
+    if player_radius <= threshold_radius:
+        return comfortable_scale
+    scale = comfortable_scale * (threshold_radius / player_radius) ** zoom_out_speed
+
+    return scale 
